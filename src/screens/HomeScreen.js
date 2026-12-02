@@ -109,7 +109,7 @@ export default function HomeScreen({ navigation }) {
         </ScrollView>
       ) : (
         <View style={styles.emptyCard}>
-          <Ionicons name="calendar-outline" size={26} color={colors.muted} />
+          <Ionicons name="ticket-outline" size={26} color={colors.muted} />
           <Text style={styles.emptyTitle}>No upcoming events</Text>
           <Text style={styles.emptyText}>
             Check back later or be the first to create one!

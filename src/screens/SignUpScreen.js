@@ -22,7 +22,6 @@ export default function SignUpScreen({ navigation }) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState('');
 
   const emailInputRef = useRef(null);
   const passwordInputRef = useRef(null);
@@ -32,21 +31,31 @@ export default function SignUpScreen({ navigation }) {
     const trimmedEmail = email.trim();
 
     if (!trimmedName || !trimmedEmail || !password) {
-      setError('Please fill in your name, email, and password.');
+      showFeedback({
+        title: 'Check your details',
+        message: 'Please fill in your name, email, and password.',
+        variant: 'warning',
+      });
       return;
     }
 
     if (!isValidEmail(trimmedEmail)) {
-      setError('Please enter a valid email address (e.g. name@example.com).');
+      showFeedback({
+        title: 'Check your details',
+        message: 'Please enter a valid email address (e.g. name@example.com).',
+        variant: 'warning',
+      });
       return;
     }
 
     if (!isStrongPassword(password)) {
-      setError('Please satisfy all password requirements.');
+      showFeedback({
+        title: 'Check your details',
+        message: 'Please satisfy all password requirements listed under the password field.',
+        variant: 'warning',
+      });
       return;
     }
-
-    setError('');
 
     try {
       setIsSubmitting(true);
@@ -58,7 +67,7 @@ export default function SignUpScreen({ navigation }) {
         message: 'Your account was created successfully. Please log in.',
         variant: 'success',
         confirmText: 'Log in',
-        onConfirm: () => navigation.navigate('Login'),
+        onConfirm: () => navigation.replace('Login'),
       });
     } catch (err) {
       console.error('Signup error:', err);
@@ -81,12 +90,15 @@ export default function SignUpScreen({ navigation }) {
   return (
     <KeyboardAvoidingView
       style={styles.keyboardContainer}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={0}
     >
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
         {/* Brand Header */}
@@ -103,7 +115,7 @@ export default function SignUpScreen({ navigation }) {
             <TextInput
               style={styles.input}
               value={name}
-              onChangeText={(v) => { setName(v); setError(''); }}
+              onChangeText={setName}
               placeholder="Enter your name"
               placeholderTextColor="#8A938D"
               autoCapitalize="words"
@@ -119,7 +131,7 @@ export default function SignUpScreen({ navigation }) {
               ref={emailInputRef}
               style={styles.input}
               value={email}
-              onChangeText={(v) => { setEmail(v); setError(''); }}
+              onChangeText={setEmail}
               placeholder="Enter your email"
               placeholderTextColor="#8A938D"
               autoCapitalize="none"
@@ -137,7 +149,7 @@ export default function SignUpScreen({ navigation }) {
               ref={passwordInputRef}
               style={[styles.input, styles.passwordInput]}
               value={password}
-              onChangeText={(v) => { setPassword(v); setError(''); }}
+              onChangeText={setPassword}
               placeholder="Create a password"
               placeholderTextColor="#8A938D"
               secureTextEntry={!showPassword}
@@ -186,8 +198,6 @@ export default function SignUpScreen({ navigation }) {
             })}
           </View>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-
           <Button
             title="Create Account"
             onPress={handleSignUp}
@@ -201,7 +211,7 @@ export default function SignUpScreen({ navigation }) {
         <View style={styles.switchRow}>
           <Text style={styles.switchText}>Already have an account? </Text>
           <Pressable
-            onPress={() => navigation.navigate('Login')}
+            onPress={() => navigation.replace('Login')}
             accessibilityRole="button"
             accessibilityLabel="Navigate to Login screen"
             hitSlop={6}

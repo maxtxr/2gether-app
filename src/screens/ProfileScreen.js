@@ -12,6 +12,7 @@ import {
   ReviewsCompletedBanner,
   EventsCardList,
   BadgesGrid,
+  MyReviewsList,
   ReviewsList,
 } from '../components/profile/ProfileComponents';
 
@@ -24,6 +25,7 @@ export default function ProfileScreen({ navigation }) {
     pastEvents = [],
     badges = [],
     receivedReviews = [],
+    myReviews = [],
     averageRating,
   } = useApp();
 
@@ -36,6 +38,7 @@ export default function ProfileScreen({ navigation }) {
   const safeHosted = Array.isArray(hostedEvents) ? hostedEvents : [];
   const safePast = Array.isArray(pastEvents) ? pastEvents : [];
   const safeReviews = Array.isArray(receivedReviews) ? receivedReviews : [];
+  const safeMyReviews = Array.isArray(myReviews) ? myReviews : [];
 
   const eventNeedingReview = useMemo(() => {
     return safePast.find((e) => !e.reviewed);
@@ -96,7 +99,7 @@ export default function ProfileScreen({ navigation }) {
       {safeAccessibility.length > 0 && (
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Accessibility & Comfort</Text>
+            <Text style={styles.cardTitle}>Accessibility & Preferences</Text>
             <Text style={styles.badgeText}>{safeAccessibility.length}</Text>
           </View>
           <View style={styles.wrap}>
@@ -167,6 +170,18 @@ export default function ProfileScreen({ navigation }) {
           </Text>
         </View>
         <BadgesGrid badges={safeBadges} />
+      </View>
+
+      <View style={styles.reviewsBlock}>
+        <View style={styles.cardHeader}>
+          <Text style={styles.cardTitle}>My Reviews</Text>
+          <Text style={styles.badgeText}>{safeMyReviews.length}</Text>
+        </View>
+        <MyReviewsList
+          reviews={safeMyReviews}
+          onOpenEvent={(id) => navigation.navigate('EventDetail', { id })}
+          onEditReview={(id) => navigation.navigate('Review', { id })}
+        />
       </View>
 
       <View style={styles.reviewsBlock}>

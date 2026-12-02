@@ -8,6 +8,9 @@ import { ConfirmModal } from '../components';
 function iconFor(n) {
   const title = (n.title || '').toLowerCase();
   if (n.type === 'message') return 'chatbubble-ellipses-outline';
+  if (n.type === 'achievement' || title.includes('achievement')) {
+    return 'trophy-outline';
+  }
   if (title.includes('joined')) return 'person-add-outline';
   if (title.includes('spot')) return 'ticket-outline';
   if (title.includes('created')) return 'add-circle-outline';
@@ -136,9 +139,10 @@ export default function NotificationsScreen({ navigation }) {
                       } else {
                         navigation.navigate('EventDetail', { id: n.eventId });
                       }
-                    } else if (n.eventId && iconFor(n) === 'star-outline') {
-                      navigation.navigate('Review', { id: n.eventId });
                     } else if (n.eventId) {
+                      // Reviews live on the event page. Opening the event
+                      // avoids sending hosts to the "write a review" screen
+                      // for their own event.
                       navigation.navigate('EventDetail', { id: n.eventId });
                     }
                   } catch (error) {

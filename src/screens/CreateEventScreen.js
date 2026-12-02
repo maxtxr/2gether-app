@@ -21,6 +21,10 @@ import { Chip, Button, ConfirmModal } from '../components';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import EventCard from '../components/events/EventCard';
 
+const MAX_TITLE = 80;
+const MAX_DESCRIPTION = 1000;
+const MAX_CAPACITY = 500;
+
 // Clean OpenStreetMap Nominatim Geocoder
 async function lookupLocation({ coordinate, query }) {
   try {
@@ -285,14 +289,20 @@ export default function CreateEventScreen({ navigation, route }) {
 
   const isDateTimeValid = selectedDateTime && selectedDateTime > new Date();
 
-  const ready =
-    title.trim() &&
-    place.trim() &&
-    date &&
-    time.trim() &&
-    isDateTimeValid &&
-    Number.isInteger(Number(capacity)) &&
-    Number(capacity) > 0;
+  const capacityNumber = Number(capacity);
+  const isCapacityValid =
+    Number.isInteger(capacityNumber) &&
+    capacityNumber > 0 &&
+    capacityNumber <= MAX_CAPACITY;
+
+  const missingFields = [
+    !title.trim() && 'event name',
+    !place.trim() && 'meeting location',
+    !date && 'date',
+    !time.trim() && 'time',
+    date && time.trim() && !isDateTimeValid && 'a future date and time',
+    !isCapacityValid && `participant capacity between 1 and ${MAX_CAPACITY}`,
+  ].filter(Boolean);
 
   const handleDateChange = (event, selectedDate) => {
     if (selectedDate) {
@@ -417,8 +427,27 @@ export default function CreateEventScreen({ navigation, route }) {
     setShowMapPicker(false);
   };
 
+  const showMissingFields = () => {
+    if (missingFields.length === 0) return false;
+
+    showFeedback({
+      title: 'Missing required information',
+      message: `Please add: ${missingFields.join(', ')}.`,
+      variant: 'warning',
+    });
+
+    return true;
+  };
+
+  const openPreview = () => {
+    if (showMissingFields()) return;
+    setShowPreview(true);
+  };
+
   const submit = async () => {
-    if (!ready || isSubmitting) return;
+    if (isSubmitting) return;
+
+    if (showMissingFields()) return;
 
     try {
       setIsSubmitting(true);
@@ -478,7 +507,10 @@ export default function CreateEventScreen({ navigation, route }) {
       contentContainerStyle={{ padding: 16 }}
       keyboardShouldPersistTaps="handled"
     >
-      {field('Event name', title, setTitle, { placeholder: 'e.g. Morning Stretch & Walk' })}
+      {field('Event name', title, setTitle, {
+        placeholder: 'e.g. Morning Stretch & Walk',
+        maxLength: MAX_TITLE,
+      })}
 
       {/* CATEGORY */}
       <Text style={styles.label}>Category</Text>
@@ -535,8 +567,12 @@ export default function CreateEventScreen({ navigation, route }) {
       {field('Description', description, setDescription, {
         placeholder: 'Pace, meeting spot specifics, what to bring...',
         multiline: true,
+        maxLength: MAX_DESCRIPTION,
         style: [styles.input, { height: 90, textAlignVertical: 'top', borderRadius: 20 }],
       })}
+      <Text style={styles.counter}>
+        {description.length}/{MAX_DESCRIPTION}
+      </Text>
 
       {/* DATE AND TIME */}
       <View style={{ flexDirection: 'row' }}>
@@ -613,11 +649,19 @@ export default function CreateEventScreen({ navigation, route }) {
         keyboardType: 'number-pad',
         placeholder: '50',
       })}
+      <Text style={styles.hint}>
+        Between 1 and {MAX_CAPACITY} participants.
+      </Text>
+      {capacity.trim() !== '' && !isCapacityValid && (
+        <Text style={styles.validationError}>
+          Enter a whole number between 1 and {MAX_CAPACITY}.
+        </Text>
+      )}
 
       <Button
         title={isEditing ? 'Save Changes' : 'Preview Event'}
-        disabled={!ready || isSubmitting}
-        onPress={() => setShowPreview(true)}
+        disabled={isSubmitting}
+        onPress={openPreview}
         style={{ marginTop: 24 }}
       />
 
@@ -1250,6 +1294,17 @@ const styles = StyleSheet.create({
   },
   categoryOptionTextSelected: {
     color: colors.green,
+  },
+  hint: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 6,
+  },
+  counter: {
+    color: colors.muted,
+    fontSize: 11,
+    marginTop: 4,
+    textAlign: 'right',
   },
   validationError: {
     color: colors.orange,

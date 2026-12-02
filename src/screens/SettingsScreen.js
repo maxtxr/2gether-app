@@ -24,6 +24,26 @@ export default function SettingsScreen({ navigation }) {
   const [deleting, setDeleting] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
 
+  const confirmLogout = () =>
+    showFeedback({
+      title: 'Log out?',
+      message: 'You will need to enter your email and password again to sign back in.',
+      variant: 'question',
+      confirmText: 'Log out',
+      cancelText: 'Stay logged in',
+      onConfirm: async () => {
+        try {
+          await logout();
+        } catch (error) {
+          showFeedback({
+            title: 'Could not log out',
+            message: error?.message || 'Something went wrong.',
+            variant: 'danger',
+          });
+        }
+      },
+    });
+
   const confirmDeleteAccount = () =>
     showFeedback({
       title: 'Delete account?',
@@ -134,7 +154,7 @@ export default function SettingsScreen({ navigation }) {
             styles.rowDivider,
             pressed && styles.pressed,
           ]}
-          onPress={logout}
+          onPress={confirmLogout}
           disabled={deleting}
           accessibilityRole="button"
         >

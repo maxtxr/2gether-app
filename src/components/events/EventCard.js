@@ -48,7 +48,7 @@ export default function EventCard({ event, onPress, right }) {
         {/* Sport Category Icon Container */}
         <View style={styles.categoryIconBox}>
           <MaterialCommunityIcons
-            name={event.icon || categoryIcon || 'calendar-star'}
+            name={event.icon || categoryIcon || 'ticket'}
             size={22}
             color={colors.green || '#16A34A'}
           />
@@ -61,7 +61,7 @@ export default function EventCard({ event, onPress, right }) {
           </View>
 
           <View style={styles.metaRow}>
-            <Ionicons name="calendar-outline" size={13} color={colors.muted} />
+            <Ionicons name="time-outline" size={13} color={colors.muted} />
             <Text style={styles.metaText}>{event.short || event.date || event.when}</Text>
           </View>
 
@@ -119,8 +119,10 @@ export default function EventCard({ event, onPress, right }) {
 
       <ConfirmModal
         visible={confirmJoin}
-        title={`Join ${event.title}?`}
-        message={[event.short || event.when, where].filter(Boolean).join('\n')}
+        title="Join this event?"
+        message={[event.title, event.short || event.when, where]
+          .filter(Boolean)
+          .join('\n')}
         variant="question"
         confirmText="Join"
         cancelText="Not now"

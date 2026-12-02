@@ -141,7 +141,7 @@ export default function UserProfileScreen({ route, navigation }) {
             {!!profile.since && (
               <View style={styles.sinceBadge}>
                 <Ionicons
-                  name="calendar-outline"
+                  name="ticket-outline"
                   size={12}
                   color={colors.muted}
                 />
@@ -185,7 +185,7 @@ export default function UserProfileScreen({ route, navigation }) {
       {profile.accessibility.length > 0 && (
         <View style={styles.card}>
           <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Accessibility & Comfort</Text>
+            <Text style={styles.cardTitle}>Accessibility & Preferences</Text>
             <Text style={styles.count}>{profile.accessibility.length}</Text>
           </View>
           <View style={styles.wrap}>

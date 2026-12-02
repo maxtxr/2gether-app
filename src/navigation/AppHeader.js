@@ -45,6 +45,24 @@ export function HeaderNotificationsButton({ onPress, unreadCount = 0 }) {
   );
 }
 
+/**
+ * Persistent shortcut back to the main screen. It is shown on every stack
+ * screen so users never need to tap "back" through a long navigation stack.
+ */
+export function HeaderHomeButton({ onPress }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel="Go to home"
+      style={({ pressed }) => [styles.rightBtn, pressed && styles.btnPressed]}
+    >
+      <Ionicons name="home-outline" size={23} color="#fff" />
+    </Pressable>
+  );
+}
+
 /** Chats button for the tab header (top-right). */
 export function HeaderChatsButton({ onPress }) {
   return (

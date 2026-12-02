@@ -84,6 +84,9 @@ export function AppProvider({ children }) {
   const [notifications, setNotifications] = useState([]);
   const [chats, setChats] = useState({});
   const [feedback, setFeedback] = useState(null);
+  // Keep the last feedback around while the modal fades out. Resetting all
+  // props at once would briefly show the ConfirmModal defaults ("Done").
+  const [lastFeedback, setLastFeedback] = useState(null);
 
   const isSigningUp = useRef(false);
 
@@ -92,7 +95,9 @@ export function AppProvider({ children }) {
   // feedback card instead of platform alerts.
   const showFeedback = useCallback((options) => {
     if (!options) return;
-    setFeedback({ confirmText: 'OK', variant: 'info', ...options });
+    const next = { confirmText: 'OK', variant: 'info', ...options };
+    setFeedback(next);
+    setLastFeedback(next);
   }, []);
 
   const confirmFeedback = useCallback(() => {
@@ -608,6 +613,13 @@ export function AppProvider({ children }) {
     return data.user;
   };
 
+  // Password reset
+  const resetPassword = async (email) => {
+    const { error } = await supabase.auth.resetPasswordForEmail(email);
+
+    if (error) throw error;
+  };
+
   // Registo
   const signUp = async (name, email, password) => {
     isSigningUp.current = true;
@@ -996,6 +1008,24 @@ export function AppProvider({ children }) {
       ],
     }));
 
+    // Celebrate new milestones as soon as they are reached.
+    const nextJoinedCount = goingIds.length + 1;
+
+    if (nextJoinedCount === 1 || nextJoinedCount === 5) {
+      try {
+        await pushNotification({
+          title: 'Achievement unlocked!',
+          message:
+            nextJoinedCount === 1
+              ? '🎉 You earned the "First Event" badge.'
+              : '🦋 You earned the "Social Butterfly" badge.',
+          type: 'achievement',
+        });
+      } catch (error) {
+        console.error('Could not create achievement notification:', error.message);
+      }
+    }
+
     // O organizador é notificado pela base de dados
     // (trigger_notify_host_on_join, ver supabase/notifications.sql).
   };
@@ -1131,6 +1161,18 @@ export function AppProvider({ children }) {
       eventId: finalEvent.id,
     });
 
+    if (hostedEvents.length === 0) {
+      try {
+        await pushNotification({
+          title: 'Achievement unlocked!',
+          message: '⭐ You earned the "Host" badge.',
+          type: 'achievement',
+        });
+      } catch (error) {
+        console.error('Could not create achievement notification:', error.message);
+      }
+    }
+
     console.log('6. Notificação criada');
 
     return finalEvent;
@@ -1206,17 +1248,26 @@ export function AppProvider({ children }) {
       throw new Error('You must be logged in to publish a review.');
     }
 
+    const targetEvent = events.find((e) => e.id === eventId);
+
+    if (targetEvent?.host_id === user.id) {
+      throw new Error(
+        'You cannot review an event you host. Reviews are for participants.'
+      );
+    }
+
     const content = (review.content || '').trim();
-    const rating = Number(review.rating);
+    const rating = Number(review.rating) || 0;
     const imageUri = review.imageUri || null;
     // 'yes' | 'partly' | 'no' — só para eventos com tags de acessibilidade
     const accessibilityAccuracy = review.accessibilityAccuracy || null;
 
-    if (!content) {
-      throw new Error('Please write your review.');
+    // Reviews can be as light as a star rating or a short text note.
+    if (!content && !rating) {
+      throw new Error('Add a star rating or write a few words.');
     }
 
-    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    if (rating && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
       throw new Error('Please select a rating between 1 and 5.');
     }
 
@@ -1266,7 +1317,7 @@ export function AppProvider({ children }) {
       throw error;
     }
 
-    const event = events.find((e) => e.id === eventId);
+    const event = targetEvent;
 
     const newReview = {
       id: data.id,
@@ -1295,6 +1346,88 @@ export function AppProvider({ children }) {
     }));
 
     return newReview;
+  };
+
+  // Editar uma review já publicada
+  const updateReview = async (reviewId, eventId, review) => {
+    if (!user) {
+      throw new Error('You must be logged in to edit a review.');
+    }
+
+    const content = (review.content || '').trim();
+    const rating = Number(review.rating) || 0;
+    const accessibilityAccuracy = review.accessibilityAccuracy || null;
+
+    if (!content && !rating) {
+      throw new Error('Add a star rating or write a few words.');
+    }
+
+    if (rating && (!Number.isInteger(rating) || rating < 1 || rating > 5)) {
+      throw new Error('Please select a rating between 1 and 5.');
+    }
+
+    const payload = {
+      content,
+      rating,
+      accessibility_accuracy: accessibilityAccuracy,
+    };
+
+    if (review.imageUri) {
+      const imagePath = `${user.id}/${eventId}.jpg`;
+
+      const response = await fetch(review.imageUri);
+
+      if (!response.ok) {
+        throw new Error('Could not read the selected image.');
+      }
+
+      const imageBlob = await response.blob();
+
+      const { error: uploadError } = await supabase.storage
+        .from('review-images')
+        .upload(imagePath, imageBlob, {
+          contentType: 'image/jpeg',
+          upsert: true,
+        });
+
+      if (uploadError) throw uploadError;
+
+      payload.image_path = imagePath;
+    }
+
+    const { data, error } = await supabase
+      .from('reviews')
+      .update(payload)
+      .eq('id', reviewId)
+      .eq('user_id', user.id)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    const event = events.find((e) => e.id === eventId);
+
+    setReviews((current) => ({
+      ...current,
+      [eventId]: (current[eventId] || []).map((item) =>
+        item.id === reviewId
+          ? {
+              ...item,
+              content: data.content,
+              rating: data.rating,
+              accessibilityAccuracy: data.accessibility_accuracy,
+              imageUrl: payload.image_path
+                ? supabase.storage
+                    .from('review-images')
+                    .getPublicUrl(payload.image_path).data.publicUrl
+                : item.imageUrl,
+              eventTitle: event?.title || item.eventTitle,
+            }
+          : item
+      ),
+    }));
+
+    return data;
   };
 
   // ---------------- CHATS ----------------
@@ -1357,6 +1490,25 @@ export function AppProvider({ children }) {
     }
 
     return data;
+  };
+
+  // Encontrar a conversa do utilizador atual para um evento, sem a criar.
+  // Usado quando o Chat é aberto a partir da página do evento: nesse caso só
+  // sabemos o eventId, mas queremos mostrar o histórico já existente.
+  const findEventConversation = async (eventId) => {
+    if (!user || !eventId) return null;
+
+    const { data, error } = await supabase
+      .from('conversations')
+      .select('*')
+      .eq('event_id', eventId)
+      .or(`host_id.eq.${user.id},participant_id.eq.${user.id}`)
+      .order('created_at', { ascending: false })
+      .limit(1);
+
+    if (error) throw error;
+
+    return data?.[0] || null;
   };
 
   // Carregar todas as conversas de um evento (para o organizador)
@@ -1674,6 +1826,19 @@ export function AppProvider({ children }) {
     return Math.round((total / receivedReviews.length) * 10) / 10;
   }, [receivedReviews]);
 
+  // Reviews written by the current user, used by the "My Reviews" section.
+  const myReviews = useMemo(
+    () =>
+      Object.values(reviews || {})
+        .flat()
+        .filter((review) => review.userId === user?.id)
+        .sort(
+          (a, b) =>
+            new Date(b.createdAt || 0) - new Date(a.createdAt || 0)
+        ),
+    [reviews, user?.id]
+  );
+
   const badges = useMemo(
     () => [
       {
@@ -1708,6 +1873,7 @@ export function AppProvider({ children }) {
     authLoading,
     login,
     signUp,
+    resetPassword,
     logout,
     deleteAccount,
     updateProfile,
@@ -1740,7 +1906,9 @@ export function AppProvider({ children }) {
     deleteEvent,
 
     addReview,
+    updateReview,
     getOrCreateConversation,
+    findEventConversation,
     loadEventConversations,
     loadUserConversations,
     loadMessages,
@@ -1754,6 +1922,7 @@ export function AppProvider({ children }) {
     hostedEvents,
     badges,
     receivedReviews,
+    myReviews,
     averageRating,
   };
 
@@ -1763,12 +1932,12 @@ export function AppProvider({ children }) {
 
       <ConfirmModal
         visible={!!feedback}
-        title={feedback?.title}
-        message={feedback?.message}
-        variant={feedback?.variant}
-        confirmText={feedback?.confirmText}
-        confirmVariant={feedback?.confirmVariant}
-        cancelText={feedback?.cancelText}
+        title={(feedback || lastFeedback)?.title}
+        message={(feedback || lastFeedback)?.message}
+        variant={(feedback || lastFeedback)?.variant}
+        confirmText={(feedback || lastFeedback)?.confirmText}
+        confirmVariant={(feedback || lastFeedback)?.confirmVariant}
+        cancelText={(feedback || lastFeedback)?.cancelText}
         onConfirm={confirmFeedback}
         onCancel={cancelFeedback}
       />

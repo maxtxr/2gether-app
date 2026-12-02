@@ -48,13 +48,30 @@ const LEAFLET_HTML = `
       font-size: 12px;
       cursor: pointer;
     }
+    .leaflet-control-zoom a {
+      width: 38px;
+      height: 38px;
+      line-height: 38px;
+      font-size: 22px;
+    }
   </style>
 </head>
 <body>
   <div id="map"></div>
   <script>
-    var map = L.map('map', { zoomControl: false }).setView([${FALLBACK.lat}, ${FALLBACK.lng}], 12);
-    
+    var map = L.map('map', {
+      zoomControl: false,
+      dragging: true,
+      touchZoom: true,
+      doubleClickZoom: true,
+      scrollWheelZoom: true,
+      tap: true
+    }).setView([${FALLBACK.lat}, ${FALLBACK.lng}], 12);
+
+    // Explicit, easy-to-hit zoom controls (the default Leaflet control is
+    // hidden above so it can be positioned consistently on mobile).
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
+
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap'
@@ -157,7 +174,8 @@ export default function EventMap({ events = [], onEventPress }) {
         onMessage={handleMessage}
         javaScriptEnabled
         domStorageEnabled
-        scrollEnabled={false}
+        scrollEnabled
+        bounces={false}
       />
     </View>
   );

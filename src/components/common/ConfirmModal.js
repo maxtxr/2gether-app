@@ -1,5 +1,5 @@
 import React from 'react';
-import { Modal, View, Text, StyleSheet, Pressable } from 'react-native';
+import { Modal, View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, spacing } from '../../theme';
 import Button from './Button';
@@ -65,9 +65,15 @@ export default function ConfirmModal({
             <Ionicons name={look.icon} size={44} color={look.color} />
           </View>
 
-          {!!title && <Text style={styles.title}>{title}</Text>}
-          {!!message ? <Text style={styles.message}>{message}</Text> : null}
-          {children}
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={styles.bodyContent}
+            showsVerticalScrollIndicator={false}
+          >
+            {!!title && <Text style={styles.title}>{title}</Text>}
+            {!!message ? <Text style={styles.message}>{message}</Text> : null}
+            {children}
+          </ScrollView>
 
           <View style={styles.buttonStack}>
             <Button
@@ -106,6 +112,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     width: '100%',
     maxWidth: 340,
+    maxHeight: '85%',
     elevation: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
@@ -115,11 +122,20 @@ const styles = StyleSheet.create({
   iconCircle: {
     marginBottom: spacing.sm,
   },
+  body: {
+    width: '100%',
+    flexShrink: 1,
+  },
+  bodyContent: {
+    alignItems: 'center',
+    paddingBottom: 2,
+  },
   title: {
     fontSize: 18,
     fontWeight: '700',
     color: colors.text,
     textAlign: 'center',
+    flexShrink: 1,
   },
   message: {
     fontSize: 14,
@@ -127,6 +143,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     textAlign: 'center',
     lineHeight: 20,
+    flexShrink: 1,
   },
   buttonStack: {
     width: '100%',

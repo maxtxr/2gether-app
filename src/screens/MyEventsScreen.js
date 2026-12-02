@@ -9,7 +9,7 @@ import {
 
 import { colors, radii } from '../theme';
 import { useApp, eventHasEnded } from '../context/AppContext';
-import { EventCard, Button } from '../components';
+import { EventCard } from '../components';
 
 export default function MyEventsScreen({ navigation }) {
   const {
@@ -196,11 +196,6 @@ export default function MyEventsScreen({ navigation }) {
         </>
       )}
 
-      <Button
-        title="+  Create Event"
-        onPress={() => navigation.navigate('CreateEvent')}
-        style={{ marginTop: 16 }}
-      />
     </ScrollView>
   );
 }

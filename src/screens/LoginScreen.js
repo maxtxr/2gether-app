@@ -13,13 +13,15 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, spacing } from '../theme';
 import { Logo, Button } from '../components';
 import { useApp } from '../context/AppContext';
+import { isValidEmail } from '../utils/validation';
 
 export default function LoginScreen({ navigation }) {
-  const { login, showFeedback } = useApp();
+  const { login, resetPassword, showFeedback } = useApp();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
 
   const passwordInputRef = useRef(null);
 
@@ -34,14 +36,21 @@ export default function LoginScreen({ navigation }) {
 const handleLogin = async () => {
   const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
-      showLoginError('Please enter your email and password.');
+      showFeedback({
+        title: 'Check your details',
+        message: 'Please enter your email and password.',
+        variant: 'warning',
+      });
       return;
     }
 
     // Basic format validation
-    const emailRegex = /\S+@\S+\.\S+/;
-    if (!emailRegex.test(trimmedEmail)) {
-      showLoginError('Please enter a valid email address (e.g. name@example.com).');
+    if (!isValidEmail(trimmedEmail)) {
+      showFeedback({
+        title: 'Check your details',
+        message: 'Please enter a valid email address (e.g. name@example.com).',
+        variant: 'warning',
+      });
       return;
     }
 
@@ -68,15 +77,60 @@ const handleLogin = async () => {
     }
   };
 
+  const handleForgotPassword = async () => {
+    const trimmedEmail = email.trim();
+
+    if (!trimmedEmail) {
+      showFeedback({
+        title: 'Enter your email first',
+        message:
+          'Type the email address linked to your account so we know where to send the reset link.',
+        variant: 'warning',
+      });
+      return;
+    }
+
+    if (!isValidEmail(trimmedEmail)) {
+      showFeedback({
+        title: 'Check your email address',
+        message: `"${trimmedEmail}" does not look like a valid email address.`,
+        variant: 'warning',
+      });
+      return;
+    }
+
+    try {
+      setIsResetting(true);
+      await resetPassword(trimmedEmail);
+
+      showFeedback({
+        title: 'Password reset sent',
+        message: `If an account exists for ${trimmedEmail}, a reset link is on its way. Check your inbox and spam folder.`,
+        variant: 'info',
+      });
+    } catch (error) {
+      showFeedback({
+        title: 'Could not send reset link',
+        message: error?.message || 'Please try again in a moment.',
+        variant: 'danger',
+      });
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   return (
     <KeyboardAvoidingView
       style={styles.keyboardContainer}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={0}
     >
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
       >
         {/* Brand Header */}
@@ -114,7 +168,7 @@ const handleLogin = async () => {
               onChangeText={setPassword}
               placeholder="Enter your password"
               placeholderTextColor="#8A938D"
-              secureTextEntry={!showPassword}
+              secureTextEntry={showPassword}
               autoCapitalize="none"
               returnKeyType="done"
               onSubmitEditing={handleLogin}
@@ -136,18 +190,16 @@ const handleLogin = async () => {
           </View>
 
           <Pressable
-            onPress={() =>
-              showFeedback({
-                title: 'Password reset',
-                message: 'A reset link will be sent to your email.',
-                variant: 'info',
-              })
-            }
+            onPress={handleForgotPassword}
             hitSlop={8}
+            disabled={isResetting}
+            style={styles.forgotButton}
             accessibilityRole="button"
             accessibilityLabel="Forgot password button"
           >
-            <Text style={styles.forgot}>Forgot password?</Text>
+            <Text style={styles.forgot}>
+              {isResetting ? 'Sending reset link…' : 'Forgot password?'}
+            </Text>
           </Pressable>
 
           <Button
@@ -163,7 +215,7 @@ const handleLogin = async () => {
         <View style={styles.switchRow}>
           <Text style={styles.switchText}>Don't have an account? </Text>
           <Pressable
-            onPress={() => navigation.navigate('SignUp')}
+            onPress={() => navigation.replace('SignUp')}
             accessibilityRole="button"
             accessibilityLabel="Sign up for an account"
             hitSlop={6}
@@ -243,6 +295,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.chip,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  forgotButton: {
+    alignSelf: 'flex-end',
+    paddingVertical: spacing.xs,
   },
   forgot: {
     color: '#E0E7E3',

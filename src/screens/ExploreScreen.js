@@ -22,6 +22,12 @@ import EventMap from '../components/events/EventMap';
 
 const toggle = (cur, v) => (cur === v ? null : v);
 
+// Multi-select toggle used by subcategories and accessibility filters.
+const toggleInArray = (list, value) =>
+  list.includes(value)
+    ? list.filter((item) => item !== value)
+    : [...list, value];
+
 const getDistance = (lat1, lng1, lat2, lng2) => {
   const R = 6371;
 
@@ -48,11 +54,11 @@ export default function ExploreScreen({ navigation }) {
 
   const [q, setQ] = useState('');
   const [cat, setCat] = useState(null);
-  const [subcategory, setSubcategory] = useState(null);
+  const [subcategory, setSubcategory] = useState([]);
 
   const [showFilters, setShowFilters] = useState(false);
   const [level, setLevel] = useState(null);
-  const [access, setAccess] = useState(null);
+  const [access, setAccess] = useState([]);
   const [distance, setDistance] = useState(null);
   const [date, setDate] = useState('Any date');
 
@@ -172,7 +178,7 @@ export default function ExploreScreen({ navigation }) {
 
   const selectCategory = (category) => {
     setCat(category);
-    setSubcategory(null);
+    setSubcategory([]);
   };
 
   // Filtrar eventos
@@ -199,7 +205,10 @@ export default function ExploreScreen({ navigation }) {
 
       if (cat && e.category !== cat) return false;
 
-      if (subcategory && e.subcategory !== subcategory) {
+      if (
+        subcategory.length > 0 &&
+        !subcategory.includes(e.subcategory)
+      ) {
         return false;
       }
 
@@ -207,7 +216,12 @@ export default function ExploreScreen({ navigation }) {
         return false;
       }
 
-      if (access && !(e.accessibility || []).includes(access)) {
+      // Multiple accessibility options can be combined: the event must
+      // include every selected option.
+      if (
+        access.length > 0 &&
+        !access.every((option) => (e.accessibility || []).includes(option))
+      ) {
         return false;
       }
 
@@ -331,9 +345,9 @@ export default function ExploreScreen({ navigation }) {
 
   const activeFilters =
     (cat ? 1 : 0) +
-    (subcategory ? 1 : 0) +
+    subcategory.length +
     (level ? 1 : 0) +
-    (access ? 1 : 0) +
+    access.length +
     (distance !== null ? 1 : 0) +
     (date !== 'Any date' ? 1 : 0) +
     (showOnlyAvailable ? 1 : 0);
@@ -342,9 +356,9 @@ export default function ExploreScreen({ navigation }) {
   const clearFilters = () => {
     setQ('');
     setCat(null);
-    setSubcategory(null);
+    setSubcategory([]);
     setLevel(null);
-    setAccess(null);
+    setAccess([]);
     setDistance(null);
     setDate('Any date');
     setShowOnlyAvailable(false);
@@ -386,10 +400,12 @@ export default function ExploreScreen({ navigation }) {
   );
 
   return (
+    // Let the map receive pan and pinch gestures instead of the page.
     <ScrollView
       style={styles.container}
       contentContainerStyle={{ padding: 16 }}
       keyboardShouldPersistTaps="handled"
+      scrollEnabled={view !== 'map'}
     >
       {/* Search + Filters */}
       <View style={styles.searchRow}>
@@ -409,31 +425,35 @@ export default function ExploreScreen({ navigation }) {
           />
         </View>
 
-        <Pressable
-          style={[
-            styles.filterButton,
-            showFilters && styles.filterButtonActive,
-          ]}
-          onPress={() => setShowFilters(!showFilters)}
-        >
-          <Ionicons
-            name="options-outline"
-            size={21}
-            color={showFilters ? '#fff' : colors.text}
-          />
+        {view === 'list' && (
+          <Pressable
+            style={[
+              styles.filterButton,
+              showFilters && styles.filterButtonActive,
+            ]}
+            onPress={() => setShowFilters(!showFilters)}
+            accessibilityRole="button"
+            accessibilityLabel="Open filters"
+          >
+            <Ionicons
+              name="options-outline"
+              size={21}
+              color={showFilters ? '#fff' : colors.text}
+            />
 
-          {activeFilters > 0 && (
-            <View style={styles.filterBadge}>
-              <Text style={styles.filterBadgeText}>
-                {activeFilters}
-              </Text>
-            </View>
-          )}
-        </Pressable>
+            {activeFilters > 0 && (
+              <View style={styles.filterBadge}>
+                <Text style={styles.filterBadgeText}>
+                  {activeFilters}
+                </Text>
+              </View>
+            )}
+          </Pressable>
+        )}
       </View>
 
-      {/* Filters panel */}
-      {showFilters && (
+      {/* Filters panel — filters only apply to the list view. */}
+      {showFilters && view === 'list' && (
         <View style={styles.panel}>
           <View style={styles.filterHeader}>
             <Text style={styles.panelTitle}>Filters</Text>
@@ -515,8 +535,8 @@ export default function ExploreScreen({ navigation }) {
                 <View style={styles.chips}>
                   <Chip
                     label="All"
-                    selected={!subcategory}
-                    onPress={() => setSubcategory(null)}
+                    selected={subcategory.length === 0}
+                    onPress={() => setSubcategory([])}
                     style={styles.subcategoryChip}
                   />
 
@@ -526,9 +546,11 @@ export default function ExploreScreen({ navigation }) {
                     <Chip
                       key={sub}
                       label={sub}
-                      selected={subcategory === sub}
+                      selected={subcategory.includes(sub)}
                       onPress={() =>
-                        setSubcategory(toggle(subcategory, sub))
+                        setSubcategory((current) =>
+                          toggleInArray(current, sub)
+                        )
                       }
                       style={styles.subcategoryChip}
                     />
@@ -560,8 +582,10 @@ export default function ExploreScreen({ navigation }) {
             minimumValue={1}
             maximumValue={100}
             step={1}
-            value={distance ?? 50}
-            onValueChange={(value) => setDistance(Math.round(value))}
+            value={distance ?? 100}
+            onValueChange={(value) =>
+              setDistance(value >= 100 ? null : Math.round(value))
+            }
             minimumTrackTintColor={
               userLocation ? colors.green : colors.border
             }
@@ -575,21 +599,14 @@ export default function ExploreScreen({ navigation }) {
           <View style={styles.sliderLabels}>
             <Text style={styles.sliderLabel}>1 km</Text>
 
-            <Pressable
-              onPress={() => setDistance(null)}
-              disabled={!userLocation}
+            <Text
+              style={[
+                styles.anyDistanceText,
+                !userLocation && styles.disabledText,
+              ]}
             >
-              <Text
-                style={[
-                  styles.anyDistanceText,
-                  !userLocation && styles.disabledText,
-                ]}
-              >
-                Any distance
-              </Text>
-            </Pressable>
-
-            <Text style={styles.sliderLabel}>100 km</Text>
+              Any distance
+            </Text>
           </View>
 
           {!userLocation && (
@@ -676,8 +693,12 @@ export default function ExploreScreen({ navigation }) {
                 key={item.name}
                 label={item.name}
                 icon={item.icon}
-                selected={access === item.name}
-                onPress={() => setAccess(toggle(access, item.name))}
+                selected={access.includes(item.name)}
+                onPress={() =>
+                  setAccess((current) =>
+                    toggleInArray(current, item.name)
+                  )
+                }
               />
             ))}
           </View>
@@ -739,6 +760,7 @@ export default function ExploreScreen({ navigation }) {
       <View style={styles.headerRow}>
         <Text style={styles.heading}>Events near you</Text>
 
+        {view === 'list' && (
         <View style={styles.sortContainer}>
           <Pressable
             style={styles.sortButton}
@@ -818,6 +840,7 @@ export default function ExploreScreen({ navigation }) {
             </View>
           )}
         </View>
+        )}
       </View>
 
       <View style={styles.resultsInfo}>

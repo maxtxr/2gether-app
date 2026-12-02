@@ -1,4 +1,3 @@
-
 {
   "expo": {
     "name": "2gether",
@@ -19,7 +18,8 @@
         "backgroundColor": "#005238",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "monochromeImage": "./assets/android-icon-monochrome.png",
+        "newArchEnabled": false
       },
       "package": "com.ipmgroupone.twogether"
     },
@@ -42,9 +42,9 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "65ed9f5f-5ba7-4e2d-ba02-dcced678a5d4"
+        "projectId": "54ea0fef-b4cb-43d5-aaee-0a533d8237a0"
       }
-    }
+    },
+    "owner": "maxtxr"
   }
 }
-

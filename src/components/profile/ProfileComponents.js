@@ -46,7 +46,7 @@ export function ProfileHeader({
 
           {user?.since && (
             <View style={styles.sinceBadge}>
-              <Ionicons name="calendar-outline" size={12} color={colors.muted} />
+              <Ionicons name="time-outline" size={12} color={colors.muted} />
               <Text style={styles.since}>Member since {user.since}</Text>
             </View>
           )}
@@ -177,7 +177,7 @@ export function EventsCardList({ events = [], type = 'upcoming', onSelect }) {
                 ? 'person'
                 : type === 'past'
                 ? 'checkmark'
-                : 'calendar'
+                : 'ticket-outline'
             }
             size={12}
             color="#fff"
@@ -217,6 +217,50 @@ export function BadgesGrid({ badges = [] }) {
           <Text style={styles.badgeSub} numberOfLines={2}>
             {b.earned ? 'Earned' : b.hint}
           </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function MyReviewsList({ reviews = [], onOpenEvent, onEditReview }) {
+  if (reviews.length === 0) {
+    return (
+      <Text style={styles.emptyHint}>
+        Reviews you write will appear here. Join a past event and share how it
+        went.
+      </Text>
+    );
+  }
+
+  return (
+    <View style={styles.reviewsList}>
+      {reviews.map((r) => (
+        <View key={r.id}>
+          <ReviewCard
+            review={r}
+            showEvent
+            onEventPress={
+              onOpenEvent && r.eventId
+                ? () => onOpenEvent(r.eventId)
+                : undefined
+            }
+          />
+
+          {onEditReview && r.eventId && (
+            <Pressable
+              onPress={() => onEditReview(r.eventId)}
+              style={({ pressed }) => [
+                styles.editReviewLink,
+                pressed && styles.btnPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit your review of ${r.eventTitle || 'this event'}`}
+            >
+              <Ionicons name="create-outline" size={13} color={colors.green} />
+              <Text style={styles.editReviewLinkText}>Edit review</Text>
+            </Pressable>
+          )}
         </View>
       ))}
     </View>
@@ -481,6 +525,22 @@ const styles = StyleSheet.create({
   },
   reviewsList: {
     gap: 12,
+  },
+  editReviewLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    gap: 4,
+    marginTop: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.pill || 999,
+    backgroundColor: '#F0FDF4',
+  },
+  editReviewLinkText: {
+    color: colors.green,
+    fontSize: 12,
+    fontWeight: '700',
   },
   emptyHint: {
     color: colors.muted,

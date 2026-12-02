@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Pressable,
+  Modal,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
@@ -56,6 +57,7 @@ export default function EventDetailScreen({ route, navigation }) {
   const [isOnWaitlist, setIsOnWaitlist] = useState(false);
   const [isUpdatingWaitlist, setIsUpdatingWaitlist] = useState(false);
   const [participantNames, setParticipantNames] = useState({});
+  const [showParticipants, setShowParticipants] = useState(false);
 
   const participantIds = (event && participants[event.id]) || [];
   const participantKey = participantIds.join(',');
@@ -497,7 +499,13 @@ export default function EventDetailScreen({ route, navigation }) {
           ))}
 
           {count > shown.length && (
-            <Avatar label={`+${count - shown.length}`} />
+            <Pressable
+              onPress={() => setShowParticipants(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`Show all ${count} participants`}
+            >
+              <Avatar label={`+${count - shown.length}`} />
+            </Pressable>
           )}
 
           {count === 0 && (
@@ -557,7 +565,7 @@ export default function EventDetailScreen({ route, navigation }) {
       )}
 
       {/* REVIEW ACTION */}
-      {eventEnded && going && !myReview && (
+      {eventEnded && going && !hosting && !myReview && (
         <View style={styles.mainAction}>
           <Button
             title="Leave a review"
@@ -573,9 +581,22 @@ export default function EventDetailScreen({ route, navigation }) {
           <View style={{ flex: 1 }}>
             <Text style={styles.alreadyReviewedTitle}>Review submitted</Text>
             <Text style={styles.alreadyReviewedText}>
-              You rated this event {'★'.repeat(myReview.rating)}
+              {myReview.rating > 0
+                ? `You rated this event ${'★'.repeat(myReview.rating)}`
+                : 'Thanks for sharing your feedback.'}
             </Text>
           </View>
+          <Pressable
+            onPress={() =>
+              navigation.navigate('Review', { id: event.id })
+            }
+            style={styles.editReviewBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Edit your review"
+          >
+            <Ionicons name="create-outline" size={15} color={colors.green} />
+            <Text style={styles.editReviewText}>Edit</Text>
+          </Pressable>
         </View>
       )}
 
@@ -717,6 +738,88 @@ export default function EventDetailScreen({ route, navigation }) {
           ))}
         </View>
       )}
+
+      {/* FULL PARTICIPANT LIST */}
+      <Modal
+        visible={showParticipants}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowParticipants(false)}
+      >
+        <Pressable
+          style={styles.participantsBackdrop}
+          onPress={() => setShowParticipants(false)}
+        >
+          <Pressable
+            style={styles.participantsModal}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.participantsModalHeader}>
+              <View>
+                <Text style={styles.participantsModalTitle}>
+                  Participants
+                </Text>
+                <Text style={styles.participantsModalSub}>
+                  {count} {count === 1 ? 'person' : 'people'} going
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setShowParticipants(false)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Close participant list"
+              >
+                <Ionicons name="close" size={22} color={colors.muted} />
+              </Pressable>
+            </View>
+
+            <ScrollView
+              style={styles.participantsList}
+              showsVerticalScrollIndicator
+            >
+              {participantIds.map((id) => {
+                const name =
+                  id === user?.id
+                    ? user?.name || 'You'
+                    : participantNames[id] || 'Member';
+
+                return (
+                  <Pressable
+                    key={id}
+                    style={styles.participantRow}
+                    onPress={() => {
+                      setShowParticipants(false);
+
+                      if (id === user?.id) {
+                        navigation.navigate('Tabs', { screen: 'Profile' });
+                      } else {
+                        navigation.navigate('UserProfile', {
+                          userId: id,
+                          name,
+                        });
+                      }
+                    }}
+                    accessibilityRole="button"
+                  >
+                    <Avatar
+                      label={id === user?.id ? 'ME' : initials(name) || '?'}
+                      name={name}
+                    />
+                    <Text style={styles.participantName} numberOfLines={1}>
+                      {id === user?.id ? `${name} (you)` : name}
+                    </Text>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color={colors.muted}
+                    />
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* CONFIRMATION MODALS */}
       <ConfirmModal
@@ -1035,6 +1138,70 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 12,
     marginTop: 2,
+  },
+  editReviewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 20,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D8E5DC',
+  },
+  editReviewText: {
+    color: colors.green,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  participantsBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  participantsModal: {
+    width: '100%',
+    maxWidth: 380,
+    maxHeight: '80%',
+    backgroundColor: colors.card,
+    borderRadius: 18,
+    padding: 18,
+  },
+  participantsModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 10,
+  },
+  participantsModalTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: colors.text,
+  },
+  participantsModalSub: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  participantsList: {
+    marginTop: 4,
+  },
+  participantRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  participantName: {
+    flex: 1,
+    marginLeft: 10,
+    color: colors.text,
+    fontWeight: '600',
+    fontSize: 14,
   },
   hostControls: {
     marginTop: 12,

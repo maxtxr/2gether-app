@@ -24,7 +24,7 @@ export const TABS = {
   Home: { label: 'Home', icon: 'home-outline', iconOn: 'home' },
   Search: { label: 'Search', icon: 'search-outline', iconOn: 'search' },
   Create: { label: 'Create', icon: 'add', iconOn: 'add' },
-  MyEvents: { label: 'Events', icon: 'calendar-outline', iconOn: 'calendar' },
+  MyEvents: { label: 'Events', icon: 'ticket-outline', iconOn: 'ticket' },
   Profile: { label: 'Profile', icon: 'person-outline', iconOn: 'person' },
 };
 

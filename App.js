@@ -1,3 +1,4 @@
+import React, { useEffect, useState } from 'react';
 import { View, Alert, Platform } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -9,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppProvider, useApp } from './src/context/AppContext';
 import { colors } from './src/theme';
 import { AppTabs, headerOptions } from './src/navigation';
+import { HeaderHomeButton } from './src/navigation/AppHeader';
 
 import LoginScreen from './src/screens/LoginScreen';
 import SignUpScreen from './src/screens/SignUpScreen';
@@ -16,7 +18,7 @@ import EventDetailScreen from './src/screens/EventDetailScreen';
 import CreateEventScreen from './src/screens/CreateEventScreen';
 import ReviewScreen from './src/screens/ReviewScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
-import EventChatsScreen from './src/screens/EventChatsScreen'; //???
+import EventChatsScreen from './src/screens/EventChatsScreen';
 import ChatListScreen from './src/screens/ChatListScreen';
 import ChatScreen from './src/screens/ChatScreen';
 import NotificationsScreen from './src/screens/NotificationsScreen';
@@ -26,6 +28,9 @@ import LegalScreen from './src/screens/LegalScreen';
 import SplashScreen from './src/components/common/SplashScreen';
 
 const Stack = createNativeStackNavigator();
+
+// Adjust this value to control how long the splash screen stays visible (in ms)
+const MIN_SPLASH_TIME = 2500; 
 
 if (Platform.OS === 'web' && typeof window !== 'undefined') {
   Alert.alert = (title, message, buttons) => {
@@ -45,9 +50,19 @@ if (Platform.OS === 'web' && typeof window !== 'undefined') {
 
 function Root() {
   const { user, authLoading } = useApp();
+  const [minTimeElapsed, setMinTimeElapsed] = useState(false);
 
-  // Show the animated branded splash screen while checking session credentials
-  if (authLoading) {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setMinTimeElapsed(true);
+    }, MIN_SPLASH_TIME);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  // Display the splash screen until BOTH the minimum timer has elapsed
+  // and the auth check has finished.
+  if (authLoading || !minTimeElapsed) {
     return <SplashScreen />;
   }
 
@@ -56,7 +71,18 @@ function Root() {
       <StatusBar style="light" />
 
       {user ? (
-        <Stack.Navigator screenOptions={headerOptions}>
+        <Stack.Navigator
+          screenOptions={({ navigation }) => ({
+            ...headerOptions,
+            headerRight: () => (
+              <HeaderHomeButton
+                onPress={() =>
+                  navigation.navigate('Tabs', { screen: 'Home' })
+                }
+              />
+            ),
+          })}
+        >
           <Stack.Screen
             name="Tabs"
             component={AppTabs}
@@ -131,12 +157,7 @@ function Root() {
 }
 
 export default function App() {
-  const [fontsLoaded, fontError] = useFonts(Ionicons.font);
-
-  // Show splash screen while preloading icon fonts
-  if (!fontsLoaded && !fontError) {
-    return <SplashScreen />;
-  }
+  const [fontsLoaded] = useFonts(Ionicons.font);
 
   return (
     <SafeAreaProvider>

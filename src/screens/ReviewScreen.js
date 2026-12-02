@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -73,7 +73,14 @@ async function pickPhoto() {
 }
 
 export default function ReviewScreen({ route, navigation }) {
-  const { events, reviews, addReview, user, showFeedback } = useApp();
+  const {
+    events,
+    reviews,
+    addReview,
+    updateReview,
+    user,
+    showFeedback,
+  } = useApp();
   const event = events.find((e) => e.id === route.params.id);
 
   const existing = useMemo(() => {
@@ -89,6 +96,17 @@ export default function ReviewScreen({ route, navigation }) {
   const [processingPhoto, setProcessingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  const [updated, setUpdated] = useState(false);
+
+  // Pre-fill the form when the user already reviewed this event, so the same
+  // screen can be used to edit their review.
+  useEffect(() => {
+    if (!existing) return;
+
+    setRating(existing.rating || 0);
+    setText(existing.content || '');
+    setAccuracy(existing.accessibilityAccuracy || null);
+  }, [existing]);
 
   if (!event) {
     return (
@@ -101,13 +119,15 @@ export default function ReviewScreen({ route, navigation }) {
   const accessibilityTags = event.accessibility || [];
   const askAccuracy = accessibilityTags.length > 0;
 
-  const missing = [
-    rating === 0 && 'a star rating',
-    !text.trim() && 'a few words about the event',
-    askAccuracy && !accuracy && 'whether the accessibility info was accurate',
-  ].filter(Boolean);
+  // A star rating on its own is enough, and so is a short text note.
+  // Accessibility feedback is always optional.
+  const hasFeedback = rating > 0 || text.trim().length > 0;
 
-  const canSubmit = missing.length === 0 && !submitting && !processingPhoto && !existing;
+  const missing = hasFeedback
+    ? []
+    : ['a star rating or a few words about the event'];
+
+  const canSubmit = hasFeedback && !submitting && !processingPhoto;
 
   const choosePhoto = async () => {
     try {
@@ -129,16 +149,26 @@ export default function ReviewScreen({ route, navigation }) {
   const submit = async () => {
     try {
       setSubmitting(true);
-      await addReview(event.id, {
+      const payload = {
         rating,
         content: text.trim(),
         imageUri: photo?.uri || null,
         accessibilityAccuracy: askAccuracy ? accuracy : null,
-      });
+      };
+
+      if (existing) {
+        await updateReview(existing.id, event.id, payload);
+        setUpdated(true);
+      } else {
+        await addReview(event.id, payload);
+      }
+
       setDone(true);
     } catch (error) {
       showFeedback({
-        title: 'Could not publish your review',
+        title: existing
+          ? 'Could not update your review'
+          : 'Could not publish your review',
         message: error.message || 'Please try again.',
         variant: 'danger',
       });
@@ -155,16 +185,17 @@ export default function ReviewScreen({ route, navigation }) {
     >
       <EventCard event={event} right={<View />} onPress={() => {}} />
 
-      {existing ? (
+      {existing && (
         <View style={styles.notice}>
-          <Ionicons name="checkmark-circle" size={20} color={colors.green} />
+          <Ionicons name="create-outline" size={20} color={colors.green} />
           <Text style={styles.noticeText}>
-            You already reviewed this event (★ {existing.rating}).
+            You already reviewed this event. Change anything below and save
+            your update.
           </Text>
         </View>
-      ) : (
-        <>
-          <Text style={styles.label}>How was it?</Text>
+      )}
+
+      <Text style={styles.label}>How was it?</Text>
           <Stars rating={rating} onChange={setRating} size={36} />
           <Text style={styles.hint}>
             {rating === 0 ? 'Tap a star to rate' : `${rating} out of 5`}
@@ -244,7 +275,15 @@ export default function ReviewScreen({ route, navigation }) {
           )}
 
           <Button
-            title={submitting ? 'Publishing…' : 'Publish review'}
+            title={
+              submitting
+                ? existing
+                  ? 'Saving…'
+                  : 'Publishing…'
+                : existing
+                  ? 'Save changes'
+                  : 'Publish review'
+            }
             disabled={!canSubmit}
             onPress={submit}
             style={{ marginTop: 24 }}
@@ -252,13 +291,15 @@ export default function ReviewScreen({ route, navigation }) {
           {missing.length > 0 && (
             <Text style={styles.hint}>Still missing: {missing.join(', ')}.</Text>
           )}
-        </>
-      )}
 
       <ConfirmModal
         visible={done}
-        title="Thanks for your review!"
-        message="It helps others find events that suit them."
+        title={updated ? 'Review updated!' : 'Thanks for your review!'}
+        message={
+          updated
+            ? 'Your changes are now visible to other members.'
+            : 'It helps others find events that suit them.'
+        }
         onConfirm={() => {
           setDone(false);
           navigation.goBack();

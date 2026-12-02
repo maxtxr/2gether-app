@@ -25,6 +25,7 @@ export default function ChatScreen({ route, navigation }) {
     chats,
     loadMessages,
     markConversationRead,
+    findEventConversation,
     sendMessage,
     showFeedback,
   } = useApp();
@@ -49,6 +50,7 @@ export default function ChatScreen({ route, navigation }) {
   const insets = useSafeAreaInsets();
 
   const listRef = useRef(null);
+  const lookedUpConversation = useRef(false);
 
   // Keep the message input above the keyboard on both platforms.
   useEffect(() => {
@@ -79,6 +81,32 @@ export default function ChatScreen({ route, navigation }) {
       title: otherName ? `Chat with ${otherName}` : 'Chat',
     });
   }, [navigation, otherName]);
+
+  // When the chat is opened from the event page we only know the event ID.
+  // Resolve the existing conversation so the same history is shown as in the
+  // Chats inbox (instead of an empty chat).
+  useEffect(() => {
+    if (activeConversationId || !eventId || lookedUpConversation.current) return;
+
+    lookedUpConversation.current = true;
+
+    let mounted = true;
+
+    findEventConversation(eventId)
+      .then((conversation) => {
+        if (mounted && conversation?.id) {
+          setActiveConversationId(conversation.id);
+          navigation.setParams({ conversationId: conversation.id });
+        }
+      })
+      .catch((error) => {
+        console.error('Could not resolve event conversation:', error.message);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [activeConversationId, eventId, findEventConversation, navigation]);
 
   useEffect(() => {
     if (!activeConversationId) return;
@@ -175,15 +203,22 @@ export default function ChatScreen({ route, navigation }) {
       behavior="padding"
       keyboardVerticalOffset={headerHeight}
     >
-      <View style={styles.header}>
+      <Pressable
+        style={({ pressed }) => [styles.header, pressed && styles.headerPressed]}
+        onPress={() => navigation.navigate('EventDetail', { id: event.id })}
+        accessibilityRole="button"
+        accessibilityLabel={`Open event ${event.title}`}
+      >
         <Avatar name={otherName || event.host} size={40} />
         <View style={{ marginLeft: 8, flex: 1 }}>
           <Text style={styles.title}>{otherName || event.host}</Text>
           <Text style={styles.sub} numberOfLines={1}>
             About {event.title} · {event.short}
           </Text>
+          <Text style={styles.viewEvent}>View event details</Text>
         </View>
-      </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      </Pressable>
 
       <FlatList
         ref={listRef}
@@ -277,8 +312,15 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  headerPressed: { backgroundColor: '#F9FAFB' },
   title: { fontWeight: '700', color: colors.text },
   sub: { color: colors.muted, fontSize: 12 },
+  viewEvent: {
+    color: colors.green,
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
+  },
   empty: { textAlign: 'center', color: colors.muted, marginTop: 24 },
   msgWrap: { marginBottom: 12, alignItems: 'flex-start' },
   from: {
